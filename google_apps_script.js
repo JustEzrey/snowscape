@@ -33,7 +33,8 @@ function setupSpreadsheet() {
     "Data_Sprzedazy"
   ];
   
-  if (magSheet.getLastRow() === 0) {
+  var magLastRow = magSheet.getLastRow();
+  if (magLastRow === 0) {
     magSheet.appendRow(magHeaders);
     var hRange = magSheet.getRange(1, 1, 1, magHeaders.length);
     hRange.setFontWeight("bold");
@@ -57,6 +58,32 @@ function setupSpreadsheet() {
       "Dostępny",
       ""
     ]);
+  } else {
+    var col2Header = magSheet.getRange(1, 2).getValue().toString().trim();
+    var col4Header = magSheet.getRange(1, 4).getValue().toString().trim();
+    // Migracja ze starego układu nagłówków (przesunięte kolumny / brak kolumny Marka)
+    if (col2Header === "Kategoria" || col4Header === "Rodzaj") {
+      if (magLastRow > 1) {
+        var existingRows = magSheet.getRange(2, 1, magLastRow - 1, 12).getValues();
+        for (var r = 0; r < existingRows.length; r++) {
+          var row = existingRows[r];
+          var maybeStatus11 = row[9] ? row[9].toString().trim() : "";
+          var maybeStatus12 = row[10] ? row[10].toString().trim() : "";
+          if ((maybeStatus11 === "Dostępny" || maybeStatus11 === "Sprzedany") && !maybeStatus12) {
+            var migrated = [
+              row[0], row[1], row[2], "", row[3], row[4], row[5], row[6], row[7], row[8], row[9], row[10]
+            ];
+            magSheet.getRange(r + 2, 1, 1, 12).setValues([migrated]);
+          }
+        }
+      }
+      magSheet.getRange(1, 1, 1, magHeaders.length).setValues([magHeaders]);
+      var hRangeFix = magSheet.getRange(1, 1, 1, magHeaders.length);
+      hRangeFix.setFontWeight("bold");
+      hRangeFix.setBackground("#1e293b");
+      hRangeFix.setFontColor("#ffffff");
+      magSheet.setFrozenRows(1);
+    }
   }
   
   // 2. Arkusz Słowniki
