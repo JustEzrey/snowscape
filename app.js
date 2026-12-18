@@ -253,20 +253,16 @@ async function syncDictionaryEntryToSheet(payload) {
 }
 
 // ================= DYNAMICZNE SŁOWNIKI KASKADOWE (COMBOBOX) =================
-function initComboboxes() {
-  const inputCategory = document.getElementById("inputCategory");
-  const inputBrand = document.getElementById("inputBrand");
-  const inputRodzaj = document.getElementById("inputRodzaj");
-  const inputSize = document.getElementById("inputSize");
+function bindDictionaryComboboxes(fields, onAnySelect) {
+  const inputCategory = document.getElementById(fields.categoryInput);
+  const inputRodzaj = document.getElementById(fields.rodzajInput);
 
   // 1. Kategoria
   setupCombobox(
-    "inputCategory",
-    "listCategory",
+    fields.categoryInput,
+    fields.categoryList,
     () => AppState.dictionaries.categories,
-    (selectedCat) => {
-      updateLabelPreview();
-    },
+    () => { if (onAnySelect) onAnySelect(); },
     (newCat) => {
       if (!AppState.dictionaries.categories.includes(newCat)) {
         AppState.dictionaries.categories.push(newCat);
@@ -282,12 +278,10 @@ function initComboboxes() {
 
   // 2. Marka (ze Słownika)
   setupCombobox(
-    "inputBrand",
-    "listBrand",
+    fields.brandInput,
+    fields.brandList,
     () => AppState.dictionaries.brands,
-    (selectedBrand) => {
-      updateLabelPreview();
-    },
+    () => { if (onAnySelect) onAnySelect(); },
     (newBrand) => {
       if (!AppState.dictionaries.brands.includes(newBrand)) {
         AppState.dictionaries.brands.push(newBrand);
@@ -300,8 +294,8 @@ function initComboboxes() {
 
   // 3. Rodzaj sprzętu (dynamicznie zależny od Kategorii)
   setupCombobox(
-    "inputRodzaj",
-    "listRodzaj",
+    fields.rodzajInput,
+    fields.rodzajList,
     () => {
       const cat = inputCategory ? inputCategory.value.trim() : "";
       if (cat && AppState.dictionaries.categoryRodzaje[cat] && AppState.dictionaries.categoryRodzaje[cat].length) {
@@ -313,9 +307,7 @@ function initComboboxes() {
       });
       return all;
     },
-    (selectedRodzaj) => {
-      updateLabelPreview();
-    },
+    () => { if (onAnySelect) onAnySelect(); },
     (newRodzaj) => {
       const cat = (inputCategory && inputCategory.value.trim()) || "Inne";
       if (!AppState.dictionaries.categoryRodzaje[cat]) {
@@ -335,8 +327,8 @@ function initComboboxes() {
 
   // 4. Rozmiar (dynamicznie zależny od Rodzaju)
   setupCombobox(
-    "inputSize",
-    "listSize",
+    fields.sizeInput,
+    fields.sizeList,
     () => {
       const rod = inputRodzaj ? inputRodzaj.value.trim() : "";
       if (rod && AppState.dictionaries.rodzajRozmiary[rod] && AppState.dictionaries.rodzajRozmiary[rod].length) {
@@ -348,9 +340,7 @@ function initComboboxes() {
       });
       return all.length ? all : ["150 cm", "160 cm", "170 cm", "S", "M", "L", "XL"];
     },
-    (selectedSize) => {
-      updateLabelPreview();
-    },
+    () => { if (onAnySelect) onAnySelect(); },
     (newSize) => {
       const rod = (inputRodzaj && inputRodzaj.value.trim()) || "Inne";
       if (!AppState.dictionaries.rodzajRozmiary[rod]) {
@@ -367,12 +357,10 @@ function initComboboxes() {
 
   // 5. Stan techniczny
   setupCombobox(
-    "inputCondition",
-    "listCondition",
+    fields.conditionInput,
+    fields.conditionList,
     () => AppState.dictionaries.conditions,
-    (selectedCond) => {
-      updateLabelPreview();
-    },
+    () => { if (onAnySelect) onAnySelect(); },
     (newCond) => {
       if (!AppState.dictionaries.conditions.includes(newCond)) {
         AppState.dictionaries.conditions.push(newCond);
@@ -382,6 +370,34 @@ function initComboboxes() {
       }
     }
   );
+}
+
+function initComboboxes() {
+  bindDictionaryComboboxes({
+    categoryInput: "inputCategory",
+    categoryList: "listCategory",
+    brandInput: "inputBrand",
+    brandList: "listBrand",
+    rodzajInput: "inputRodzaj",
+    rodzajList: "listRodzaj",
+    sizeInput: "inputSize",
+    sizeList: "listSize",
+    conditionInput: "inputCondition",
+    conditionList: "listCondition"
+  }, updateLabelPreview);
+
+  bindDictionaryComboboxes({
+    categoryInput: "editCategory",
+    categoryList: "listEditCategory",
+    brandInput: "editBrand",
+    brandList: "listEditBrand",
+    rodzajInput: "editRodzaj",
+    rodzajList: "listEditRodzaj",
+    sizeInput: "editSize",
+    sizeList: "listEditSize",
+    conditionInput: "editCondition",
+    conditionList: "listEditCondition"
+  });
 }
 
 function setupCombobox(inputId, listId, getItemsFn, onSelectFn, onAddNewFn) {
@@ -1084,7 +1100,30 @@ function initScannerEvents() {
   });
 
   document.getElementById("btnMarkAsSold").addEventListener("click", handleMarkAsSold);
+  document.getElementById("btnEditScannedItem").addEventListener("click", openEditItemModal);
   document.getElementById("btnReprintLabel").addEventListener("click", handleReprintCurrentItem);
+
+  // Modal sprzedaży (pytanie o cenę)
+  const sellModal = document.getElementById("sellModal");
+  if (sellModal) {
+    document.getElementById("btnCloseSellModal").addEventListener("click", () => sellModal.classList.add("hidden"));
+    document.getElementById("btnCancelSellModal").addEventListener("click", () => sellModal.classList.add("hidden"));
+    sellModal.addEventListener("click", (e) => {
+      if (e.target === sellModal) sellModal.classList.add("hidden");
+    });
+    document.getElementById("btnConfirmSell").addEventListener("click", confirmSellItem);
+  }
+
+  // Modal edycji przedmiotu
+  const editModal = document.getElementById("editItemModal");
+  if (editModal) {
+    document.getElementById("btnCloseEditModal").addEventListener("click", () => editModal.classList.add("hidden"));
+    editModal.addEventListener("click", (e) => {
+      if (e.target === editModal) editModal.classList.add("hidden");
+    });
+    document.getElementById("btnSaveEditItem").addEventListener("click", () => handleSaveEditedItem(false));
+    document.getElementById("btnSaveAndReprintEditItem").addEventListener("click", () => handleSaveEditedItem(true));
+  }
 }
 
 async function startCamera() {
@@ -1220,45 +1259,171 @@ function displayItemCard(item) {
     badge.textContent = "Dostępny";
     badge.className = "card-status-pill available";
     btnSell.disabled = false;
-    btnSell.textContent = "🛒 OZNACZ JAKO SPRZEDANE";
+    btnSell.textContent = "🛒 SPRZEDANE";
   }
 
   // Przewiń stronę do karty przedmiotu
   card.scrollIntoView({ behavior: "smooth" });
 }
 
-async function handleMarkAsSold() {
+function handleMarkAsSold() {
+  if (!AppState.currentItem) return;
+  const it = AppState.currentItem;
+  const sellModal = document.getElementById("sellModal");
+  const titleEl = document.getElementById("sellModalItemLabel");
+  const priceInput = document.getElementById("sellPriceConfirmInput");
+
+  if (titleEl) {
+    const desc = [it.id, it.brand, it.rodzaj].filter(Boolean).join(" — ");
+    titleEl.textContent = desc;
+  }
+  if (priceInput) {
+    priceInput.value = it.sellPrice || it.price || "";
+  }
+  if (sellModal) {
+    sellModal.classList.remove("hidden");
+    setTimeout(() => priceInput && priceInput.focus(), 50);
+  }
+}
+
+async function confirmSellItem() {
   if (!AppState.currentItem) return;
   const id = AppState.currentItem.id;
+  const priceInput = document.getElementById("sellPriceConfirmInput");
+  const sellPrice = (priceInput ? priceInput.value : "").trim();
 
-  if (!confirm(`Czy na pewno oznaczyć ${id} jako SPRZEDANY?`)) return;
+  if (!sellPrice || Number(sellPrice) < 0) {
+    alert("Podaj prawidłową cenę sprzedaży!");
+    return;
+  }
 
-  const btnSell = document.getElementById("btnMarkAsSold");
-  btnSell.disabled = true;
-  btnSell.textContent = "Zapisywanie w arkuszu...";
+  const btnConfirm = document.getElementById("btnConfirmSell");
+  const originalText = btnConfirm.textContent;
+  btnConfirm.disabled = true;
+  btnConfirm.textContent = "Zapisywanie...";
 
   try {
+    let soldDate = getTodayDate();
     if (AppState.scriptUrl) {
       const response = await fetch(AppState.scriptUrl, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify({
           action: "sell_item",
-          id: id
+          id: id,
+          sellPrice: sellPrice
         })
       });
       const res = await response.json();
       if (!res.success) throw new Error(res.message);
+      if (res.soldDate) soldDate = res.soldDate;
     }
 
     AppState.currentItem.status = "Sprzedany";
-    displayItemCard(AppState.currentItem);
-    showToast(`Przedmiot ${id} został oznaczony jako SPRZEDANY! 💰`, 3000);
+    AppState.currentItem.sellPrice = sellPrice;
+    AppState.currentItem.price = sellPrice;
+    AppState.currentItem.soldDate = soldDate;
 
+    document.getElementById("sellModal").classList.add("hidden");
+    displayItemCard(AppState.currentItem);
+    showToast(`Przedmiot ${id} sprzedany za ${sellPrice} PLN! 💰`, 3000);
   } catch (err) {
     alert("Błąd oznaczania sprzedaży: " + err.message);
-    btnSell.disabled = false;
-    btnSell.textContent = "🛒 OZNACZ JAKO SPRZEDANE";
+  } finally {
+    btnConfirm.disabled = false;
+    btnConfirm.textContent = originalText;
+  }
+}
+
+function openEditItemModal() {
+  if (!AppState.currentItem) return;
+  const it = AppState.currentItem;
+
+  document.getElementById("editModalTitle").textContent = `Edycja: ${it.id}`;
+  document.getElementById("editCategory").value = it.category || "";
+  document.getElementById("editBrand").value = it.brand || "";
+  document.getElementById("editRodzaj").value = it.rodzaj || "";
+  document.getElementById("editSize").value = it.size || "";
+  document.getElementById("editCondition").value = it.condition || "";
+  document.getElementById("editOpis").value = it.opis || "";
+  document.getElementById("editBuyPrice").value = it.buyPrice !== undefined ? it.buyPrice : "";
+  document.getElementById("editSellPrice").value = it.sellPrice !== undefined ? it.sellPrice : (it.price || "");
+
+  document.getElementById("editItemModal").classList.remove("hidden");
+}
+
+async function handleSaveEditedItem(shouldPrint) {
+  if (!AppState.currentItem) return;
+  const id = AppState.currentItem.id;
+
+  const category = document.getElementById("editCategory").value.trim();
+  const brand = document.getElementById("editBrand").value.trim();
+  const rodzaj = document.getElementById("editRodzaj").value.trim();
+  const size = document.getElementById("editSize").value.trim();
+  const condition = document.getElementById("editCondition").value.trim();
+  const opis = document.getElementById("editOpis").value.trim();
+  const buyPrice = document.getElementById("editBuyPrice").value.trim();
+  const sellPrice = document.getElementById("editSellPrice").value.trim();
+
+  if (!brand || !rodzaj || !sellPrice) {
+    alert("Wypełnij wymagane pola: Marka, Rodzaj sprzętu oraz Cena sprzedaży!");
+    return;
+  }
+
+  const btnSave = document.getElementById("btnSaveEditItem");
+  const btnSavePrint = document.getElementById("btnSaveAndReprintEditItem");
+  btnSave.disabled = true;
+  btnSavePrint.disabled = true;
+
+  try {
+    if (AppState.scriptUrl) {
+      showToast(`Aktualizowanie ${id} w Google Sheets...`);
+      const response = await fetch(AppState.scriptUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "update_item",
+          id: id,
+          category: category,
+          brand: brand,
+          rodzaj: rodzaj,
+          size: size,
+          condition: condition,
+          opis: opis,
+          buyPrice: buyPrice,
+          sellPrice: sellPrice
+        })
+      });
+      const res = await response.json();
+      if (!res.success) throw new Error(res.message || "Błąd aktualizacji w arkuszu");
+    }
+
+    // Zaktualizuj lokalny obiekt (zachowując ID, datę przyjęcia i status)
+    AppState.currentItem = {
+      ...AppState.currentItem,
+      category: category,
+      brand: brand,
+      rodzaj: rodzaj,
+      size: size,
+      condition: condition,
+      opis: opis,
+      buyPrice: buyPrice,
+      sellPrice: sellPrice,
+      price: sellPrice
+    };
+
+    document.getElementById("editItemModal").classList.add("hidden");
+    displayItemCard(AppState.currentItem);
+    showToast(`Zaktualizowano dane ${id}! ✅`, 2500);
+
+    if (shouldPrint) {
+      await handleReprintCurrentItem();
+    }
+  } catch (err) {
+    alert("Błąd zapisu zmian: " + err.message);
+  } finally {
+    btnSave.disabled = false;
+    btnSavePrint.disabled = false;
   }
 }
 

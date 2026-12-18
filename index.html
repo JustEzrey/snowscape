@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#1e293b">
   <title>Ewidencja Sprzętu Sportowego</title>
-  <link rel="stylesheet" href="styles.css?v=15">
+  <link rel="stylesheet" href="styles.css?v=16">
   <!-- Biblioteka skanera kodów QR z aparatu -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <!-- Lokalny, 100% offline generator kodów QR -->
-  <script src="qrcode.js?v=15"></script>
+  <script src="qrcode.js?v=16"></script>
 </head>
 <body>
   <div class="app-container">
@@ -214,7 +214,10 @@
 
           <div class="card-actions">
             <button class="btn-sell" id="btnMarkAsSold">
-              🛒 OZNACZ JAKO SPRZEDANE
+              🛒 SPRZEDANE
+            </button>
+            <button class="btn-edit-item" id="btnEditScannedItem" title="Edytuj dane przedmiotu">
+              ✏️ Edytuj
             </button>
             <button class="btn-reprint" id="btnReprintLabel" title="Wydrukuj etykietę ponownie">
               🖨️ Drukuj ponownie
@@ -418,11 +421,104 @@
       </div>
     </div>
 
+    <!-- Modal Sprzedaży (Pytanie o cenę sprzedaży) -->
+    <div id="sellModal" class="modal-overlay hidden">
+      <div class="modal-box">
+        <div class="modal-header">
+          <h3 id="sellModalTitle">Potwierdź sprzedaż</h3>
+          <button class="btn-close" id="btnCloseSellModal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p id="sellModalItemLabel" style="margin-bottom: 12px; font-weight: 600; color: #334155;"></p>
+          <div class="form-group">
+            <label for="sellPriceConfirmInput">Cena sprzedaży (PLN) *</label>
+            <input type="number" id="sellPriceConfirmInput" class="form-input price-highlight" step="1" placeholder="0" required>
+            <small class="hint">Wpisz lub potwierdź ostateczną kwotę sprzedaży do zapisu w arkuszu.</small>
+          </div>
+        </div>
+        <div class="modal-footer modal-footer-row">
+          <button type="button" class="btn-secondary" id="btnCancelSellModal">Anuluj</button>
+          <button type="button" class="btn-primary" id="btnConfirmSell" style="background: var(--success);">💰 Potwierdź sprzedaż</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Edycji Zeskanowanego Przedmiotu -->
+    <div id="editItemModal" class="modal-overlay hidden">
+      <div class="modal-box">
+        <div class="modal-header">
+          <h3 id="editModalTitle">Edycja przedmiotu</h3>
+          <button class="btn-close" id="btnCloseEditModal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="editCategory">Kategoria *</label>
+            <div class="combobox-wrapper">
+              <input type="text" id="editCategory" class="form-input" autocomplete="off">
+              <div class="dropdown-list" id="listEditCategory"></div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="editBrand">Marka *</label>
+            <div class="combobox-wrapper">
+              <input type="text" id="editBrand" class="form-input" autocomplete="off">
+              <div class="dropdown-list" id="listEditBrand"></div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="editRodzaj">Rodzaj sprzętu *</label>
+            <div class="combobox-wrapper">
+              <input type="text" id="editRodzaj" class="form-input" autocomplete="off">
+              <div class="dropdown-list" id="listEditRodzaj"></div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="editSize">Rozmiar / Wariant</label>
+            <div class="combobox-wrapper">
+              <input type="text" id="editSize" class="form-input" autocomplete="off">
+              <div class="dropdown-list" id="listEditSize"></div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="editCondition">Stan techniczny</label>
+            <div class="combobox-wrapper">
+              <input type="text" id="editCondition" class="form-input" autocomplete="off">
+              <div class="dropdown-list" id="listEditCondition"></div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="editOpis">Opis / Notatka</label>
+            <input type="text" id="editOpis" class="form-input" autocomplete="off">
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="editBuyPrice">Cena zakupu (PLN)</label>
+              <input type="number" id="editBuyPrice" class="form-input" step="1">
+            </div>
+            <div class="form-group">
+              <label for="editSellPrice">Cena sprzedaży (PLN) *</label>
+              <input type="number" id="editSellPrice" class="form-input price-highlight" step="1">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer modal-footer-row">
+          <button type="button" class="btn-secondary" id="btnSaveEditItem">💾 Zapisz</button>
+          <button type="button" class="btn-primary" id="btnSaveAndReprintEditItem">🖨️ Zapisz i Drukuj</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Pływające powiadomienia (Toast) -->
     <div id="toastNotification" class="toast hidden"></div>
 
   </div>
 
-  <script src="app.js?v=15"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>

@@ -228,7 +228,9 @@ function doPost(e) {
     if (action === "add_item") {
       return handleAddItem(data);
     } else if (action === "sell_item") {
-      return handleSellItem(data.id);
+      return handleSellItem(data);
+    } else if (action === "update_item") {
+      return handleUpdateItem(data);
     } else if (action === "add_dictionary") {
       return handleAddDictionary(data);
     }
@@ -317,8 +319,9 @@ function handleAddItem(data) {
   });
 }
 
-// 2. Oznaczanie jako sprzedane
-function handleSellItem(id) {
+// 2. Oznaczanie jako sprzedane (z zapisem ostatecznej ceny sprzedaży)
+function handleSellItem(data) {
+  var id = (typeof data === "object" && data !== null) ? data.id : data;
   if (!id) return jsonResponse({ success: false, message: "Brak ID przedmiotu" });
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName("Magazyn");
@@ -338,13 +341,80 @@ function handleSellItem(id) {
   
   // SAMA DATA BEZ GODZINY: YYYY-MM-DD
   var today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  if (typeof data === "object" && data !== null && data.sellPrice !== undefined && data.sellPrice !== "") {
+    sheet.getRange(targetRow, 10).setValue(Number(data.sellPrice)); // Kolumna Cena_Sprzedazy (10)
+  }
   sheet.getRange(targetRow, 11).setValue("Sprzedany"); // Kolumna Status (11)
   sheet.getRange(targetRow, 12).setValue(today);       // Kolumna Data_Sprzedazy (12)
   
+  var finalPrice = sheet.getRange(targetRow, 10).getValue();
   return jsonResponse({
     success: true,
     message: "Przedmiot " + id + " oznaczony jako SPRZEDANY",
-    soldDate: today
+    soldDate: today,
+    sellPrice: finalPrice
+  });
+}
+
+// 2b. Edycja istniejącego przedmiotu (aktualizacja wiersza po ID, bez tworzenia nowego wpisu)
+function handleUpdateItem(data) {
+  var id = data ? data.id : "";
+  if (!id) return jsonResponse({ success: false, message: "Brak ID przedmiotu do edycji" });
+
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName("Magazyn");
+  var lastRow = sheet.getLastRow();
+  if (lastRow <= 1) return jsonResponse({ success: false, message: "Magazyn jest pusty" });
+
+  var ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+  var targetRow = -1;
+  for (var i = 0; i < ids.length; i++) {
+    if (ids[i][0].toString().trim().toUpperCase() === id.toString().trim().toUpperCase()) {
+      targetRow = i + 2;
+      break;
+    }
+  }
+
+  if (targetRow === -1) return jsonResponse({ success: false, message: "Nie znaleziono przedmiotu: " + id });
+
+  var category = (data.category || "").trim();
+  var brand = (data.brand || data.marka || "").trim();
+  var rodzaj = (data.rodzaj || "").trim();
+  var size = (data.size || "").trim();
+  var condition = (data.condition || "").trim();
+  var opis = (data.opis || "").trim();
+  var buyPrice = data.buyPrice !== undefined && data.buyPrice !== "" ? Number(data.buyPrice) : 0;
+  var sellPrice = data.sellPrice !== undefined && data.sellPrice !== "" ? Number(data.sellPrice) : 0;
+
+  // Aktualizuj kolumny 3..10 (zachowując ID, Data_Przyjecia, Status, Data_Sprzedazy)
+  sheet.getRange(targetRow, 3, 1, 8).setValues([[
+    category,
+    brand,
+    rodzaj,
+    size,
+    condition,
+    opis,
+    buyPrice,
+    sellPrice
+  ]]);
+
+  return jsonResponse({
+    success: true,
+    message: "Zaktualizowano przedmiot " + id,
+    item: {
+      id: sheet.getRange(targetRow, 1).getValue(),
+      date: formatDateOnly(sheet.getRange(targetRow, 2).getValue()),
+      category: category,
+      brand: brand,
+      rodzaj: rodzaj,
+      size: size,
+      condition: condition,
+      opis: opis,
+      buyPrice: buyPrice,
+      sellPrice: sellPrice,
+      status: sheet.getRange(targetRow, 11).getValue(),
+      soldDate: formatDateOnly(sheet.getRange(targetRow, 12).getValue())
+    }
   });
 }
 
