@@ -236,6 +236,22 @@ function initTabs() {
   });
 }
 
+async function syncDictionaryEntryToSheet(payload) {
+  if (!AppState.scriptUrl) return;
+  try {
+    await fetch(AppState.scriptUrl, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "add_dictionary",
+        ...payload
+      })
+    });
+  } catch (err) {
+    console.warn("Nie udało się zsynchronizować nowej pozycji słownika z Google Sheets:", err);
+  }
+}
+
 // ================= DYNAMICZNE SŁOWNIKI KASKADOWE (COMBOBOX) =================
 function initComboboxes() {
   const inputCategory = document.getElementById("inputCategory");
@@ -258,7 +274,8 @@ function initComboboxes() {
           AppState.dictionaries.categoryRodzaje[newCat] = [];
         }
         saveDictionaries();
-        showToast(`Dodano nową kategorię: "${newCat}"`);
+        syncDictionaryEntryToSheet({ type: "category", value: newCat });
+        showToast(`Dodano nową kategorię do słownika: "${newCat}"`);
       }
     }
   );
@@ -275,7 +292,8 @@ function initComboboxes() {
       if (!AppState.dictionaries.brands.includes(newBrand)) {
         AppState.dictionaries.brands.push(newBrand);
         saveDictionaries();
-        showToast(`Dodano nową markę: "${newBrand}"`);
+        syncDictionaryEntryToSheet({ type: "brand", value: newBrand });
+        showToast(`Dodano nową markę do słownika: "${newBrand}"`);
       }
     }
   );
@@ -310,7 +328,8 @@ function initComboboxes() {
         AppState.dictionaries.rodzajRozmiary[newRodzaj] = [];
       }
       saveDictionaries();
-      showToast(`Dodano rodzaj: "${newRodzaj}" do kategorii "${cat}"`);
+      syncDictionaryEntryToSheet({ type: "rodzaj", category: cat, value: newRodzaj });
+      showToast(`Dodano rodzaj "${newRodzaj}" do słownika (${cat})`);
     }
   );
 
@@ -341,7 +360,8 @@ function initComboboxes() {
         AppState.dictionaries.rodzajRozmiary[rod].push(newSize);
       }
       saveDictionaries();
-      showToast(`Dodano rozmiar: "${newSize}" dla "${rod}"`);
+      syncDictionaryEntryToSheet({ type: "size", rodzaj: rod, value: newSize });
+      showToast(`Dodano rozmiar "${newSize}" do słownika (${rod})`);
     }
   );
 
@@ -357,7 +377,8 @@ function initComboboxes() {
       if (!AppState.dictionaries.conditions.includes(newCond)) {
         AppState.dictionaries.conditions.push(newCond);
         saveDictionaries();
-        showToast(`Dodano stan: "${newCond}"`);
+        syncDictionaryEntryToSheet({ type: "condition", value: newCond });
+        showToast(`Dodano stan do słownika: "${newCond}"`);
       }
     }
   );
@@ -966,31 +987,6 @@ async function handleSaveAndPrint() {
     alert("Wypełnij wymagane pola: Marka, Rodzaj sprzętu oraz Cena sprzedaży!");
     return;
   }
-
-  // Zapisz wpisane wartości do lokalnych słowników jeśli są nowe
-  if (category && !AppState.dictionaries.categories.includes(category)) {
-    AppState.dictionaries.categories.push(category);
-  }
-  if (brand && !AppState.dictionaries.brands.includes(brand)) {
-    AppState.dictionaries.brands.push(brand);
-  }
-  const currentCat = category || "Inne";
-  if (!AppState.dictionaries.categoryRodzaje[currentCat]) {
-    AppState.dictionaries.categoryRodzaje[currentCat] = [];
-  }
-  if (rodzaj && !AppState.dictionaries.categoryRodzaje[currentCat].includes(rodzaj)) {
-    AppState.dictionaries.categoryRodzaje[currentCat].push(rodzaj);
-  }
-  if (!AppState.dictionaries.rodzajRozmiary[rodzaj]) {
-    AppState.dictionaries.rodzajRozmiary[rodzaj] = [];
-  }
-  if (size && !AppState.dictionaries.rodzajRozmiary[rodzaj].includes(size)) {
-    AppState.dictionaries.rodzajRozmiary[rodzaj].push(size);
-  }
-  if (condition && !AppState.dictionaries.conditions.includes(condition)) {
-    AppState.dictionaries.conditions.push(condition);
-  }
-  saveDictionaries();
 
   const btn = document.getElementById("btnSaveAndPrint");
   btn.disabled = true;

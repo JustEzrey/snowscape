@@ -62,8 +62,13 @@ function setupSpreadsheet() {
   // 2. Arkusz Słowniki
   var dictSheet = ss.getSheetByName("Slowniki");
   if (!dictSheet) dictSheet = ss.insertSheet("Slowniki");
-  
-  if (dictSheet.getLastRow() === 0) {
+
+  var firstHeaderA = dictSheet.getLastRow() > 0 ? dictSheet.getRange(1, 1).getValue().toString().trim() : "";
+  var firstHeaderB = dictSheet.getLastRow() > 0 ? dictSheet.getRange(1, 2).getValue().toString().trim() : "";
+  var isOldDictFormat = (firstHeaderA === "Kategorie" || firstHeaderB === "Modele");
+
+  if (dictSheet.getLastRow() === 0 || isOldDictFormat) {
+    dictSheet.clear();
     dictSheet.getRange(1, 1).setValue("Kategoria");
     dictSheet.getRange(1, 2).setValue("Rodzaj");
     dictSheet.getRange(1, 4).setValue("Rodzaj_Dla_Rozmiaru");
@@ -160,6 +165,15 @@ function setupSpreadsheet() {
   return "Konfiguracja arkuszy Magazyn i Slowniki zakończona sukcesem!";
 }
 
+function resetSlowniki() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var dictSheet = ss.getSheetByName("Slowniki");
+  if (dictSheet) {
+    dictSheet.clear();
+  }
+  return setupSpreadsheet();
+}
+
 function doGet(e) {
   var params = e ? e.parameter : {};
   var action = params.action;
@@ -188,6 +202,8 @@ function doPost(e) {
       return handleAddItem(data);
     } else if (action === "sell_item") {
       return handleSellItem(data.id);
+    } else if (action === "add_dictionary") {
+      return handleAddDictionary(data);
     }
     
     return jsonResponse({ success: false, message: "Nieznana akcja POST" });
@@ -252,9 +268,6 @@ function handleAddItem(data) {
     status,
     ""
   ]);
-  
-  // Automatycznie zaktualizuj słowniki nowymi wartościami (jeśli wpisano nowe)
-  updateDictionaries(ss, category, brand, rodzaj, size, condition);
   
   return jsonResponse({
     success: true,
@@ -405,7 +418,48 @@ function handleGetDictionaries() {
   });
 }
 
-// 5. Automatyczna aktualizacja słowników przy wpisaniu nowej wartości w aplikacji
+// 4b. Jawne dodanie nowej pozycji do słownika (wyłącznie po kliknięciu "Dodaj nową" w aplikacji)
+function handleAddDictionary(data) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var dictSheet = ss.getSheetByName("Slowniki");
+  if (!dictSheet) {
+    setupSpreadsheet();
+  }
+
+  var type = (data.type || "").trim();
+  var category = type === "category" || type === "rodzaj" ? (data.category || "").trim() : "";
+  var brand = type === "brand" ? (data.value || "").trim() : "";
+  var rodzaj = type === "rodzaj" || type === "size" ? (data.rodzaj || (type === "rodzaj" ? data.value : "") || "").trim() : "";
+  var size = type === "size" ? (data.value || "").trim() : "";
+  var condition = type === "condition" ? (data.value || "").trim() : "";
+
+  if (type === "category" && data.value) {
+    // Dodaj nową kategorię (kolumna A) jeśli nie istnieje
+    var sheet = ss.getSheetByName("Slowniki");
+    var val = data.value.trim();
+    var lastRow = Math.max(sheet.getLastRow(), 2);
+    var values = sheet.getRange(2, 1, lastRow, 1).getValues();
+    var exists = false;
+    var emptyRow = -1;
+    for (var i = 0; i < values.length; i++) {
+      if (values[i][0].toString().trim().toLowerCase() === val.toLowerCase()) {
+        exists = true;
+        break;
+      }
+      if (!values[i][0] && emptyRow === -1) emptyRow = i + 2;
+    }
+    if (!exists) {
+      var target = emptyRow !== -1 ? emptyRow : sheet.getLastRow() + 1;
+      sheet.getRange(target, 1).setValue(val);
+    }
+  } else {
+    updateDictionaries(ss, category, brand, rodzaj, size, condition);
+  }
+
+  return jsonResponse({ success: true, message: "Dodano do słownika w arkuszu Slowniki" });
+}
+
+// 5. Automatyczna aktualizacja słowników przy jawnym dodaniu nowej wartości w aplikacji
 function updateDictionaries(ss, category, brand, rodzaj, size, condition) {
   var dictSheet = ss.getSheetByName("Slowniki");
   if (!dictSheet) return;
